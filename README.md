@@ -1,6 +1,96 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.md)
 
-# Grocery List Manager
+# grocery-categorizer
+
+Business logic service of the Grocery List Manager. It is stateless: it assigns each
+grocery item to a supermarket department (*Produce, Meat & Fish, Dairy, Bakery, Pantry,
+Beverages, Household, Other*), groups the list by department with totals, and builds a
+plain-text summary ready for Telegram. It is called by the Grocery Orchestrator.
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/categorize` | Department of each item |
+| POST | `/summary` | Items grouped by their saved category, totals and Telegram-ready text |
+| GET | `/departments` | The 8 departments, to fill the manual category dropdown |
+| GET | `/health` | Liveness probe |
+
+The full API is in [openapi.yaml](openapi.yaml) (regenerate it with `make openapi`;
+a test fails if it is out of date). The service listens on port **8003** and is meant to
+stay on the internal Docker network.
+
+```
+curl -X POST localhost:8003/summary -H 'Content-Type: application/json' \
+  -d '{"items": [{"name": "bananas", "quantity": 6}, {"name": "sausage"}, {"name": "milk"}]}'
+```
+
+Items can carry an optional `category`. In `/categorize`, if present it is used as is
+(source `provided`), otherwise it is guessed from the name. Unknown departments are
+rejected with 422. `/summary` never categorizes: it only formats the list it receives,
+and items without a category are listed under `Other`.
+
+## Intended use
+
+The frontend has a **Categorize** button. When pressed, the orchestrator sends only the
+items with no category yet to `/categorize` and stores the answers, so items already
+categorized (or changed by the user) are never touched. Pressing it again later
+categorizes only the items added since. Next to each item a dropdown, filled from
+`GET /departments`, lets the user fix a wrong category by hand; the new value is saved
+in the database like any other. The Telegram message is built with `/summary`
+from the saved categories (no guessing; items without one go under `Other`), one dashed
+block per department:
+
+```
+Your grocery list
+
+---- Produce ----
+- bananas x6
+
+---- Meat & Fish ----
+- sausage x4
+```
+
+## How an item is categorized
+
+1. Non-food (soap, shampoo, ...), drinks (juice, soda, ...) and generic words (meat, fish)
+   are decided by local keyword rules.
+2. Otherwise the **USDA FoodData Central** search API is queried (`Foundation` and
+   `SR Legacy` datasets). Among the foods whose description matches the name, the most
+   frequent USDA food category wins and is mapped to a department.
+3. If USDA fails, times out, has no match or no key is set, local keyword rules are used.
+4. If nothing matches the item goes to `Other`.
+
+Each answer of `/categorize` has a `source` field: `usda`, `keyword` or `default`.
+Answers from USDA are cached in memory by name; failures are not cached.
+
+## Configuration
+
+Get a free key at https://fdc.nal.usda.gov/api-key-signup.html and put it in `.env`
+(see `.env.example`). Never commit it: keys found in repositories are deactivated.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `USDA_API_KEY` | none | Without it only the local keyword rules are used |
+| `USDA_BASE_URL` | `https://api.nal.usda.gov/fdc/v1` | USDA API address |
+| `USDA_TIMEOUT` | `5` | Seconds before giving up on USDA |
+
+## Development
+
+```
+make init                              # enable the commit message hook
+pip install -r requirements-dev.txt
+make test                              # the tests mock USDA, no key needed
+make run                               # http://localhost:8003/docs
+docker build -t grocery-categorizer .
+```
+
+CI runs the tests on every push and pull request. On `main`, if they pass, the image is
+published to `ghcr.io/sdegrocerylistmanager/grocery-categorizer:latest`.
+
+## Data source
+
+Food data from [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain).
 
 ## Authors
 - Palmieri Filippo @FilizZPalm
