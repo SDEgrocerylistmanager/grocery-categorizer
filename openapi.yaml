@@ -1,0 +1,253 @@
+openapi: 3.1.0
+info:
+  title: Grocery Categorizer
+  description: Stateless business logic service that assigns grocery items to supermarket
+    departments and builds a summary per department. It uses the USDA FoodData Central
+    API, with local keyword rules as fallback.
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      tags:
+      - system
+      summary: Liveness probe
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /departments:
+    get:
+      tags:
+      - categorizer
+      summary: Departments an item can be assigned to (for dropdown menus)
+      operationId: departments_departments_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+                title: Response Departments Departments Get
+  /categorize:
+    post:
+      tags:
+      - categorizer
+      summary: Assign a department to each item
+      operationId: categorize_categorize_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategorizeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorizeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /summary:
+    post:
+      tags:
+      - categorizer
+      summary: Group items by their saved category (no categorization)
+      operationId: summary_summary_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategorizeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    CategorizeRequest:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ItemIn'
+          type: array
+          maxItems: 200
+          title: Items
+      type: object
+      required:
+      - items
+      title: CategorizeRequest
+    CategorizeResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/CategorizedItem'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: CategorizeResponse
+    CategorizedItem:
+      properties:
+        name:
+          type: string
+          title: Name
+        quantity:
+          type: number
+          title: Quantity
+        department:
+          type: string
+          title: Department
+          examples:
+          - Produce
+        source:
+          type: string
+          title: Source
+          examples:
+          - usda
+      type: object
+      required:
+      - name
+      - quantity
+      - department
+      - source
+      title: CategorizedItem
+    DepartmentGroup:
+      properties:
+        department:
+          type: string
+          title: Department
+        items:
+          items:
+            $ref: '#/components/schemas/GroupItem'
+          type: array
+          title: Items
+        item_count:
+          type: integer
+          title: Item Count
+        total_quantity:
+          type: number
+          title: Total Quantity
+      type: object
+      required:
+      - department
+      - items
+      - item_count
+      - total_quantity
+      title: DepartmentGroup
+    GroupItem:
+      properties:
+        name:
+          type: string
+          title: Name
+        quantity:
+          type: number
+          title: Quantity
+      type: object
+      required:
+      - name
+      - quantity
+      title: GroupItem
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    ItemIn:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+          examples:
+          - bananas
+        quantity:
+          type: number
+          minimum: 0.0
+          title: Quantity
+          default: 1
+          examples:
+          - 2
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+          examples:
+          - Produce
+      type: object
+      required:
+      - name
+      title: ItemIn
+    SummaryResponse:
+      properties:
+        departments:
+          items:
+            $ref: '#/components/schemas/DepartmentGroup'
+          type: array
+          title: Departments
+        total_items:
+          type: integer
+          title: Total Items
+        text:
+          type: string
+          title: Text
+      type: object
+      required:
+      - departments
+      - total_items
+      - text
+      title: SummaryResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
