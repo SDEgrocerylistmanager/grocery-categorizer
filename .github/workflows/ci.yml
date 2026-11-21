@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
 
 jobs:
@@ -20,9 +20,9 @@ jobs:
       - run: pytest -v
 
   publish:
-    # Push the image to GHCR only after the tests pass, and only from main
+    # Push the image to GHCR only after the tests pass, and only from master
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: read

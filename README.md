@@ -85,7 +85,7 @@ make run                               # http://localhost:8003/docs
 docker build -t grocery-categorizer .
 ```
 
-CI runs the tests on every push and pull request. On `main`, if they pass, the image is
+CI runs the tests on every push and pull request. On `master`, if they pass, the image is
 published to `ghcr.io/sdegrocerylistmanager/grocery-categorizer:latest`.
 
 ## Data source
