@@ -174,3 +174,23 @@ def test_word_alone_in_a_part_beats_the_word_in_a_dish():
         *[(f"Soup, clam chowder, style {i}, canned", "Soups, Sauces, and Gravies") for i in range(8)],
         *[(f"Mollusks, clam, mixed species, way {i}", "Finfish and Shellfish Products") for i in range(5)]))
     assert usda.department_for("clams") == "Meat & Fish"
+
+
+def test_word_describing_another_food_is_not_the_food():
+    # USDA answer for "salad": the word is mostly in "Salad dressing" and
+    # "salad oil", while "Potato salad" names an actual salad
+    usda = client_with(lambda r: foods(
+        ("Fish, tuna salad", "Finfish and Shellfish Products"),
+        ("Oil, olive, salad or cooking", "Fats and Oils"),
+        ("Potato salad, home-prepared", "Vegetables and Vegetable Products"),
+        *[(f"Salad dressing, kind {i}", "Fats and Oils") for i in range(10)]))
+    assert usda.department_for("salad") == "Produce"
+
+
+def test_word_alone_first_beats_compounds_starting_with_it():
+    usda = client_with(lambda r: foods(
+        ("Tomato products, canned, sauce", "Vegetables and Vegetable Products"),
+        ("Tomato juice, canned", "Beverages"),
+        ("Tomato juice, low sodium", "Beverages"),
+        ("Tomatoes, red, ripe, raw", "Vegetables and Vegetable Products")))
+    assert usda.department_for("tomato") == "Produce"

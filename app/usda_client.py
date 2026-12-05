@@ -39,6 +39,17 @@ def _first_word(description: str) -> str:
     return re.split(r"[ ,]", description.lower())[0]
 
 
+def _part_words(part: str) -> list:
+    return [w for w in re.split(r"[ ()]+", part.strip().lower()) if w]
+
+
+def _first_part_is(description: str, forms: set) -> bool:
+    """The first comma-separated part is the word alone: "Apples, raw", not
+    "Salad dressing, ranch" (there "salad" only describes the dressing)."""
+    words = _part_words(description.split(",")[0])
+    return len(words) == 1 and words[0] in forms
+
+
 def _match_rank(description: str, forms: set) -> Optional[tuple]:
     """How prominently the description names the word, or None if it does
     not have it as a whole word. Lower ranks are better.
@@ -47,12 +58,15 @@ def _match_rank(description: str, forms: set) -> Optional[tuple]:
     raw"), so the food named in an earlier comma-separated part is usually the
     main one: "Kiwifruit (kiwi), green, raw" (part 0) beats "Beverages, Kiwi
     Strawberry Juice Drink" (part 1). In the same part, the word alone beats
-    the word with others: "Mollusks, clam, raw" beats "Soup, clam chowder"."""
+    the word as the last one, the head of an English compound ("Potato
+    salad"), which beats the word that only describes another food ("Salad
+    dressing", "Soup, clam chowder")."""
     for index, part in enumerate(description.lower().split(",")):
-        part_words = [w for w in re.split(r"[ ()]+", part.strip()) if w]
+        part_words = _part_words(part)
         if set(part_words) & forms:
-            alone = len(part_words) == 1
-            return (index, 0 if alone else 1)
+            if len(part_words) == 1:
+                return (index, 0)
+            return (index, 1 if part_words[-1] in forms else 2)
     return None
 
 
@@ -96,13 +110,17 @@ class UsdaClient:
 
         # Tiers, from the most to the least precise: description starts with the
         # phrase; description has every word of the phrase (any order); description
-        # starts with the first word
+        # starts with the first word (for a single word: its first part is the
+        # word alone, see _first_part_is)
         tiers = [
             [f for f in foods if len(words) > 1
              and f["description"].lower().startswith(phrase)],
             [f for f in foods if len(words) > 1
              and all(tokens(f) & _forms(w) for w in words)],
-            [f for f in foods if _first_word(f["description"]) in _forms(words[0])],
+            [f for f in foods if len(words) > 1
+             and _first_word(f["description"]) in _forms(words[0])],
+            [f for f in foods if len(words) == 1
+             and _first_part_is(f["description"], _forms(words[0]))],
         ]
         for candidates in tiers:
             department = UsdaClient._majority(candidates)
