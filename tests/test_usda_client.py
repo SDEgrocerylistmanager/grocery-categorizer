@@ -112,3 +112,65 @@ def test_http_errors_are_not_retried():
     with pytest.raises(UsdaUnavailable):
         client_with(handler).department_for("milk")
     assert len(calls) == 1
+
+
+# The word is not the first one: USDA puts the general category first
+# (responses as returned by USDA for these queries)
+
+def test_word_later_in_the_description_is_used_as_last_resort():
+    usda = client_with(lambda r: foods(
+        ("Squash, zucchini, baby, raw", "Vegetables and Vegetable Products"),
+        ("Squash, summer, zucchini, includes skin, raw", "Vegetables and Vegetable Products")))
+    assert usda.department_for("zucchini") == "Produce"
+
+
+def test_earliest_part_of_the_description_wins():
+    usda = client_with(lambda r: foods(
+        ("Beverages, Kiwi Strawberry Juice Drink", "Beverages"),
+        ("Kiwifruit (kiwi), green, peeled, raw", "Fruits and Fruit Juices"),
+        ("Babyfood, GERBER, 3rd Foods, apple, mango and kiwi", "Baby Foods"),
+        ("Beverages, V8 SPLASH Juice Drinks, Strawberry Kiwi", "Beverages")))
+    assert usda.department_for("kiwi") == "Produce"
+
+
+def test_category_first_descriptions():
+    usda = client_with(lambda r: foods(
+        ("Cheese, ricotta, whole milk", "Dairy and Egg Products"),
+        ("Cheese, ricotta, part skim milk", "Dairy and Egg Products")))
+    assert usda.department_for("ricotta") == "Dairy"
+
+
+def test_plural_query_matches_singular_description():
+    usda = client_with(lambda r: foods(
+        ("Mollusks, mussel, blue, raw", "Finfish and Shellfish Products")))
+    assert usda.department_for("mussels") == "Meat & Fish"
+
+
+def test_word_inside_another_word_does_not_match():
+    usda = client_with(lambda r: foods(("Pineapple, raw", "Fruits and Fruit Juices")))
+    assert usda.department_for("apple") is None
+
+
+def test_precise_tiers_still_win_over_the_last_resort():
+    usda = client_with(lambda r: foods(
+        ("Nuts, almonds", "Nut and Seed Products"),
+        ("Butter, salted", "Dairy and Egg Products"),
+        ("Almond butter, creamy", "Nut and Seed Products"),
+        ("Peanut butter, smooth", "Legumes and Legume Products")))
+    assert usda.department_for("butter") == "Dairy"
+
+
+def test_plural_query_prefers_the_plural_food_over_singular_compounds():
+    usda = client_with(lambda r: foods(
+        ("Almond milk, unsweetened, plain, refrigerated", "Beverages"),
+        ("Almond milk, unsweetened, plain, shelf stable", "Beverages"),
+        ("Almond butter, creamy", "Nut and Seed Products"),
+        ("Nuts, almonds", "Nut and Seed Products")))
+    assert usda.department_for("almonds") == "Pantry"
+
+
+def test_word_alone_in_a_part_beats_the_word_in_a_dish():
+    usda = client_with(lambda r: foods(
+        *[(f"Soup, clam chowder, style {i}, canned", "Soups, Sauces, and Gravies") for i in range(8)],
+        *[(f"Mollusks, clam, mixed species, way {i}", "Finfish and Shellfish Products") for i in range(5)]))
+    assert usda.department_for("clams") == "Meat & Fish"

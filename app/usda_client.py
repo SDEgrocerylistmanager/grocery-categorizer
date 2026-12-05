@@ -22,8 +22,38 @@ def _forms(word: str) -> set:
     return forms
 
 
+def _singular_forms(word: str) -> set:
+    # Some descriptions are singular ("Mollusks, mussel, blue, raw"). Used only
+    # when the word as written matches nothing: "Almond milk" must not count
+    # for "almonds", which USDA has as "Nuts, almonds".
+    if word.endswith("ies"):
+        return {word[:-3] + "y"}
+    if word.endswith("es"):
+        return {word[:-1], word[:-2]}
+    if word.endswith("s") and not word.endswith("ss"):
+        return {word[:-1]}
+    return set()
+
+
 def _first_word(description: str) -> str:
     return re.split(r"[ ,]", description.lower())[0]
+
+
+def _match_rank(description: str, forms: set) -> Optional[tuple]:
+    """How prominently the description names the word, or None if it does
+    not have it as a whole word. Lower ranks are better.
+
+    USDA descriptions go from general to specific ("Squash, summer, zucchini,
+    raw"), so the food named in an earlier comma-separated part is usually the
+    main one: "Kiwifruit (kiwi), green, raw" (part 0) beats "Beverages, Kiwi
+    Strawberry Juice Drink" (part 1). In the same part, the word alone beats
+    the word with others: "Mollusks, clam, raw" beats "Soup, clam chowder"."""
+    for index, part in enumerate(description.lower().split(",")):
+        part_words = [w for w in re.split(r"[ ()]+", part.strip()) if w]
+        if set(part_words) & forms:
+            alone = len(part_words) == 1
+            return (index, 0 if alone else 1)
+    return None
 
 
 class UsdaClient:
@@ -75,11 +105,36 @@ class UsdaClient:
             [f for f in foods if _first_word(f["description"]) in _forms(words[0])],
         ]
         for candidates in tiers:
-            votes = Counter()
-            for food in candidates:
-                department = USDA_TO_DEPARTMENT.get(food.get("foodCategory"), OTHER)
-                if department != OTHER:
-                    votes[department] += 1
-            if votes:
-                return votes.most_common(1)[0][0]
+            department = UsdaClient._majority(candidates)
+            if department:
+                return department
+
+        # Last tier, single words only: the word anywhere in the description,
+        # as in "Squash, summer, zucchini, raw" or "Nuts, almonds". Only the
+        # foods that name it most prominently vote (see _match_rank).
+        if len(words) == 1:
+            word = words[0]
+            for forms in (_forms(word), _forms(word) | _singular_forms(word)):
+                ranked = []
+                for food in foods:
+                    rank = _match_rank(food["description"], forms)
+                    if rank is not None and UsdaClient._department(food) != OTHER:
+                        ranked.append((rank, food))
+                if ranked:
+                    best = min(rank for rank, _ in ranked)
+                    return UsdaClient._majority([f for r, f in ranked if r == best])
         return None
+
+    @staticmethod
+    def _department(food) -> str:
+        return USDA_TO_DEPARTMENT.get(food.get("foodCategory"), OTHER)
+
+    @staticmethod
+    def _majority(candidates: list) -> Optional[str]:
+        """Most frequent mapped department among the foods, or None."""
+        votes = Counter()
+        for food in candidates:
+            department = UsdaClient._department(food)
+            if department != OTHER:
+                votes[department] += 1
+        return votes.most_common(1)[0][0] if votes else None

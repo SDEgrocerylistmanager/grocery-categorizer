@@ -57,7 +57,13 @@ Your grocery list
    are decided by local keyword rules.
 2. Otherwise the **USDA FoodData Central** search API is queried (`Foundation` and
    `SR Legacy` datasets). Among the foods whose description matches the name, the most
-   frequent USDA food category wins and is mapped to a department.
+   frequent USDA food category wins and is mapped to a department. Descriptions that
+   start with the name are preferred ("Apples, raw"). For a single word, if none does,
+   the word can appear later, because USDA often puts the general category first
+   ("Squash, summer, zucchini, raw", "Nuts, almonds", "Cheese, ricotta"). Then the
+   earliest part of the description wins, and the word alone beats the word in a dish
+   ("Mollusks, clam" beats "Soup, clam chowder"). The singular ("mussels" → "mussel") is
+   tried only when the word as written matches nothing.
 3. If USDA fails, times out, has no match or no key is set, local keyword rules are used.
 4. If nothing matches the item goes to `Other`.
 
