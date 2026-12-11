@@ -33,7 +33,7 @@ class CategorizedItem(BaseModel):
     quantity: float
     department: str = Field(examples=["Produce"])
     # provided = sent by the caller, usda = USDA API, keyword = local rules,
-    # default = no match
+    # llm = local language model, default = no match
     source: str = Field(examples=["usda"])
 
 

@@ -65,10 +65,14 @@ Your grocery list
    ("Mollusks, clam" beats "Soup, clam chowder"). The singular ("mussels" → "mussel") is
    tried only when the word as written matches nothing.
 3. If USDA fails, times out, has no match or no key is set, local keyword rules are used.
-4. If nothing matches the item goes to `Other`.
+4. If no rule matches and `OLLAMA_URL` is set, a small local language model is asked
+   through [Ollama](https://ollama.com) (British names such as "aubergine", brands, ...).
+   It can only answer with one of the 8 departments. If it is not reachable it is skipped,
+   and not called again for 30 seconds.
+5. Otherwise the item goes to `Other`.
 
-Each answer of `/categorize` has a `source` field: `usda`, `keyword` or `default`.
-Answers from USDA are cached in memory by name; failures are not cached.
+Each answer of `/categorize` has a `source` field: `usda`, `keyword`, `llm` or `default`
+(`provided` if the caller sent the category). Answers from USDA and the model are cached in memory by name; failures are not cached.
 
 ## Configuration
 
@@ -79,14 +83,22 @@ Get a free key at https://fdc.nal.usda.gov/api-key-signup.html and put it in `.e
 |---|---|---|
 | `USDA_API_KEY` | none | Without it only the local keyword rules are used |
 | `USDA_BASE_URL` | `https://api.nal.usda.gov/fdc/v1` | USDA API address |
-| `USDA_TIMEOUT` | `5` | Seconds before giving up on USDA |
+| `USDA_TIMEOUT` | `3` | Seconds before giving up on a USDA call (retried once) |
+| `OLLAMA_URL` | none | Ollama address; without it the model is never used |
+| `OLLAMA_MODEL` | `llama3.2:3b` | Model to ask; download it first with `ollama pull` |
+| `OLLAMA_TIMEOUT` | `20` | Seconds before giving up on the model (the first call also loads it) |
+
+Ollama is optional and runs on the host, not in a container (on a Mac, containers cannot
+use the GPU). From Docker its address is `http://host.docker.internal:11434`; on Linux the
+service also needs `extra_hosts: ["host.docker.internal:host-gateway"]`, and Ollama must
+listen on an address reachable from the containers (`OLLAMA_HOST`).
 
 ## Development
 
 ```
 make init                              # enable the commit message hook
 pip install -r requirements-dev.txt
-make test                              # the tests mock USDA, no key needed
+make test                              # the tests mock USDA and Ollama
 make run                               # http://localhost:8003/docs
 docker build -t grocery-categorizer .
 ```

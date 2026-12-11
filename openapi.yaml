@@ -3,7 +3,8 @@ info:
   title: Grocery Categorizer
   description: Stateless business logic service that assigns grocery items to supermarket
     departments and builds a summary per department. It uses the USDA FoodData Central
-    API, with local keyword rules as fallback.
+    API, with local keyword rules and an optional local language model (Ollama) as
+    fallbacks.
   version: 1.0.0
 paths:
   /health:

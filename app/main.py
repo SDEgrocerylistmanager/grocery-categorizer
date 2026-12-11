@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from app.categorizer import Categorizer
 from app.config import Settings, load_settings
 from app.departments import DEPARTMENTS, OTHER
+from app.llm_client import OllamaClient
 from app.schemas import (
     CategorizedItem, CategorizeRequest, CategorizeResponse, DepartmentGroup,
     GroupItem, SummaryResponse,
@@ -39,14 +40,21 @@ def create_app(
         if settings.usda_api_key:
             client = httpx.Client(timeout=settings.usda_timeout)
             usda = UsdaClient(settings.usda_api_key, client, settings.usda_base_url)
-        categorizer = Categorizer(usda)
+        llm = None
+        if settings.ollama_url:
+            # Short connect timeout: Ollama may simply not be installed
+            timeout = httpx.Timeout(settings.ollama_timeout, connect=2)
+            llm = OllamaClient(
+                settings.ollama_model, httpx.Client(timeout=timeout), settings.ollama_url)
+        categorizer = Categorizer(usda, llm)
 
     app = FastAPI(
         title="Grocery Categorizer",
         version="1.0.0",
         description="Stateless business logic service that assigns grocery items "
         "to supermarket departments and builds a summary per department. "
-        "It uses the USDA FoodData Central API, with local keyword rules as fallback.",
+        "It uses the USDA FoodData Central API, with local keyword rules "
+        "and an optional local language model (Ollama) as fallbacks.",
     )
 
     @app.get("/health", tags=["system"], summary="Liveness probe")

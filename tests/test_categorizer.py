@@ -1,4 +1,5 @@
 from app.categorizer import Categorizer
+from app.llm_client import LlmUnavailable
 from app.usda_client import UsdaUnavailable
 
 
@@ -63,3 +64,47 @@ def test_generic_words_use_local_rules_without_calling_usda():
 def test_juices_are_beverages_even_if_usda_says_fruit():
     usda = FakeUsda({"orange juice": "Produce"})
     assert Categorizer(usda).categorize("Orange juice") == ("Beverages", "keyword")
+
+
+class FakeLlm:
+    def __init__(self, answer="Produce", fail=False):
+        self.answer = answer
+        self.fail = fail
+        self.calls = []
+
+    def department_for(self, name):
+        self.calls.append(name)
+        if self.fail:
+            raise LlmUnavailable("down")
+        return self.answer
+
+
+def test_model_decides_what_usda_and_keywords_do_not_know():
+    for usda in (None, FakeUsda(), FakeUsda(fail=True)):
+        assert Categorizer(usda, FakeLlm()).categorize("Aubergine") == ("Produce", "llm")
+
+
+def test_model_is_not_asked_when_usda_or_keywords_answer():
+    llm = FakeLlm()
+    cat = Categorizer(FakeUsda({"banana": "Produce"}), llm)
+    assert cat.categorize("banana") == ("Produce", "usda")
+    assert cat.categorize("tofu") == ("Pantry", "keyword")
+    assert cat.categorize("dish soap") == ("Household", "keyword")
+    assert llm.calls == []
+
+
+def test_without_the_model_unknown_items_still_go_to_other():
+    assert Categorizer(FakeUsda(), FakeLlm(fail=True)).categorize("zzz") == ("Other", "default")
+
+
+def test_model_answers_are_cached_but_failures_are_not():
+    llm = FakeLlm()
+    cat = Categorizer(llm=llm)
+    cat.categorize("aubergine")
+    cat.categorize("Aubergine ")
+    assert llm.calls == ["aubergine"]
+    down = FakeLlm(fail=True)
+    cat = Categorizer(llm=down)
+    cat.categorize("zzz")
+    cat.categorize("zzz")
+    assert down.calls == ["zzz", "zzz"]
