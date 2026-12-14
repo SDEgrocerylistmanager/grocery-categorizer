@@ -87,11 +87,16 @@ Get a free key at https://fdc.nal.usda.gov/api-key-signup.html and put it in `.e
 | `OLLAMA_URL` | none | Ollama address; without it the model is never used |
 | `OLLAMA_MODEL` | `llama3.2:3b` | Model to ask; download it first with `ollama pull` |
 | `OLLAMA_TIMEOUT` | `20` | Seconds before giving up on the model (the first call also loads it) |
+| `OLLAMA_NUM_THREAD` | none | CPU threads for the model; none = all the cores Ollama sees. On Apple Silicon set it to the number of performance cores (e.g. `4` on an M2): the efficiency cores slow it down |
 
-Ollama is optional and runs on the host, not in a container (on a Mac, containers cannot
-use the GPU). From Docker its address is `http://host.docker.internal:11434`; on Linux the
-service also needs `extra_hosts: ["host.docker.internal:host-gateway"]`, and Ollama must
-listen on an address reachable from the containers (`OLLAMA_HOST`).
+Ollama is optional. In the full stack (`grocery-deploy`) it runs as a container and the
+categorizer reaches it at `http://ollama:11434`; it can also run on the host, at
+`http://host.docker.internal:11434` from Docker (on Linux the service then needs
+`extra_hosts: ["host.docker.internal:host-gateway"]`).
+At startup the categorizer loads the model in the background, with the same options it uses
+for the questions (`OLLAMA_NUM_THREAD` included), and tries again every 10 seconds for about
+10 minutes while Ollama is starting or downloading the model. So the first *Categorize* does
+not wait for the loading.
 
 ## Development
 

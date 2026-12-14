@@ -1,3 +1,4 @@
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
 
@@ -45,7 +46,11 @@ def create_app(
             # Short connect timeout: Ollama may simply not be installed
             timeout = httpx.Timeout(settings.ollama_timeout, connect=2)
             llm = OllamaClient(
-                settings.ollama_model, httpx.Client(timeout=timeout), settings.ollama_url)
+                settings.ollama_model, httpx.Client(timeout=timeout), settings.ollama_url,
+                num_thread=settings.ollama_num_thread)
+            # Load the model now, in the background: the service is ready at once
+            threading.Thread(target=llm.warm_up_until_loaded, name="ollama-warm-up",
+                             daemon=True).start()
         categorizer = Categorizer(usda, llm)
 
     app = FastAPI(
