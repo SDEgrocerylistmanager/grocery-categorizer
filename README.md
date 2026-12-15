@@ -33,9 +33,10 @@ and items without a category are listed under `Other`.
 ## Intended use
 
 The frontend has a **Categorize** button. When pressed, the orchestrator sends only the
-items with no category yet to `/categorize` and stores the answers, so items already
-categorized (or changed by the user) are never touched. Pressing it again later
-categorizes only the items added since. Next to each item a dropdown, filled from
+items with no category or in `Other` to `/categorize` and stores the answers, so items in
+any other department (guessed before or changed by the user) are never touched. Pressing it
+again later categorizes the items added since, and retries those left in `Other` (USDA or
+the model may have been unavailable). Next to each item a dropdown, filled from
 `GET /departments`, lets the user fix a wrong category by hand; the new value is saved
 in the database like any other. The Telegram message is built with `/summary`
 from the saved categories (no guessing; items without one go under `Other`), one dashed
@@ -86,7 +87,7 @@ Get a free key at https://fdc.nal.usda.gov/api-key-signup.html and put it in `.e
 | `USDA_TIMEOUT` | `3` | Seconds before giving up on a USDA call (retried once) |
 | `OLLAMA_URL` | none | Ollama address; without it the model is never used |
 | `OLLAMA_MODEL` | `llama3.2:3b` | Model to ask; download it first with `ollama pull` |
-| `OLLAMA_TIMEOUT` | `20` | Seconds before giving up on the model (the first call also loads it) |
+| `OLLAMA_TIMEOUT` | `20` | Seconds before giving up on the model (the first call also loads it). `grocery-deploy` sets `60` |
 | `OLLAMA_NUM_THREAD` | none | CPU threads for the model; none = all the cores Ollama sees. On Apple Silicon set it to the number of performance cores (e.g. `4` on an M2): the efficiency cores slow it down |
 
 Ollama is optional. In the full stack (`grocery-deploy`) it runs as a container and the
