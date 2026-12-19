@@ -21,7 +21,8 @@ FOOD_KEYWORDS = {
                 "salmon", "tuna", "cod", "fish"],
     DAIRY: ["milk", "cheese", "yogurt", "yoghurt", "butter", "cream", "eggs", "mozzarella"],
     BAKERY: ["bread", "bagel", "croissant", "baguette", "bun", "cake", "cookies"],
-    BEVERAGES: ["coffee", "tea", "juice", "water", "soda", "beer", "wine", "cola"],
+    # juice, soda, beer, wine, cola: already decided by is_beverage(), before USDA
+    BEVERAGES: ["coffee", "tea", "water"],
     PANTRY: ["rice", "pasta", "flour", "sugar", "salt", "oil", "tofu", "chocolate",
              "cereal", "beans", "lentils", "sauce", "honey", "jam", "nuts", "spaghetti"],
 }

@@ -53,7 +53,3 @@ class SummaryResponse(BaseModel):
     total_items: int
     # Plain text, ready to send with the Telegram adapter
     text: str
-
-
-class ErrorResponse(BaseModel):
-    detail: str
