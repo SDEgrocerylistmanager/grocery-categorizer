@@ -2,7 +2,7 @@
 
 # grocery-categorizer
 
-Business logic service of the Grocery List Manager. It is stateless: it assigns each
+Business logic service of GroLiM. It is stateless: it assigns each
 grocery item to a supermarket department (*Produce, Meat & Fish, Dairy, Bakery, Pantry,
 Beverages, Household, Other*), groups the list by department with totals, and builds a
 plain-text summary ready for Telegram. It is called by the Grocery Orchestrator.
