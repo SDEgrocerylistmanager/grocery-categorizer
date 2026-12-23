@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Grocery Categorizer
+  title: GroLiM Categorizer
   description: Stateless business logic service that assigns grocery items to supermarket
     departments and builds a summary per department. It uses the USDA FoodData Central
     API, with local keyword rules and an optional local language model (Ollama) as

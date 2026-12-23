@@ -54,7 +54,7 @@ def create_app(
         categorizer = Categorizer(usda, llm)
 
     app = FastAPI(
-        title="Grocery Categorizer",
+        title="GroLiM Categorizer",
         version="1.0.0",
         description="Stateless business logic service that assigns grocery items "
         "to supermarket departments and builds a summary per department. "
